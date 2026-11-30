@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bản đồ Ẩm Thực CưMgar — Chợ online CưMgar</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; background: #fff8ec; color: #2b1c0d; }
+  header { background: #f36c14; color: #fff; padding: 14px 16px 12px; text-align: center; }
+  header h1 { margin: 0; font-size: 22px; letter-spacing: .3px; }
+  header p { margin: 4px 0 0; font-size: 13.5px; color: #ffe7d2; }
+  .filters { position: sticky; top: 0; z-index: 1000; background: #fff8ec; padding: 10px 10px 8px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
+  .filters .hint { text-align:center; font-size:12.5px; color:#8a7358; margin:0 0 8px; }
+  .filter-row { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+  .filter-row::-webkit-scrollbar{ display:none; }
+  @media (min-width:640px){ .filter-row{ justify-content:center; flex-wrap:wrap; overflow:visible; } }
+  .filter-btn { flex:0 0 auto; border:2px solid #f36c14; background:#fff; color:#c14e00; font-weight:700; font-size:15px; padding:9px 14px; border-radius:999px; cursor:pointer; }
+  .filter-btn:active{ transform:scale(.97); }
+  .filter-btn.active { background:#f36c14; color:#fff; box-shadow:0 2px 8px rgba(243,108,20,.45); }
+  .filter-status { text-align:center; font-size:13px; color:#6d5136; margin:8px 4px 0; font-weight:600; }
+  .searchrow { margin:9px 2px 0; position:relative; }
+  #searchBox { width:100%; padding:11px 13px; border:2px solid #f0cf9e; border-radius:10px; font-size:15px; font-family:inherit; background:#fff; color:#2b1c0d; }
+  #searchBox:focus { outline:none; border-color:#f36c14; }
+  .geo-results { position:absolute; left:0; right:0; top:calc(100% + 4px); background:#fff; border:1.5px solid #f0cf9e; border-radius:10px; box-shadow:0 8px 22px rgba(0,0,0,.18); z-index:1300; overflow:hidden; text-align:left; }
+  .geo-head { padding:7px 12px; font-size:12px; font-weight:700; color:#a35a12; background:#fff8ec; }
+  .geo-item { padding:10px 12px; font-size:14px; cursor:pointer; border-top:1px solid #f7e8d2; }
+  .geo-item:hover { background:#fff1de; }
+  #map { height: 82vh; min-height: 430px; width: 100%; background: #fff8ec; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 14px 14px 28px; }
+  h2 { font-size: 16px; color: #c14e00; margin: 18px 0 8px; text-transform: uppercase; }
+  .shop { background: #fff; border: 1px solid #f3d9bd; border-left: 5px solid #f36c14; border-radius: 10px; padding: 11px 12px; margin-bottom: 10px; }
+  .shop b { font-size: 16px; }
+  .shop .meta { font-size: 13.5px; color: #6d5136; margin-top: 3px; line-height: 1.5; }
+  .shop a.tel { color: #c14e00; font-weight: 700; text-decoration: none; }
+  .badge { display: inline-block; background: #fff; border: 1.5px solid #f36c14; border-radius: 50%; width: 26px; height: 26px; line-height: 23px; text-align: center; font-size: 15px; margin-right: 6px; vertical-align: 2px; }
+  .approx { display: inline-block; background: #fff1de; color: #a35a12; border: 1px solid #f0cf9e; font-size: 11.5px; border-radius: 20px; padding: 1px 8px; margin-left: 6px; vertical-align: 2px; }
+  .tags { margin-top:7px; display:flex; gap:6px; flex-wrap:wrap; }
+  .tagchip { font-size:12px; font-weight:700; background:#fff1de; color:#a34a00; border:1px solid #f0cf9e; border-radius:999px; padding:3px 9px; cursor:pointer; }
+  .linkbtn { display:inline-block; margin-top:9px; background:#1877f2; color:#fff; font-weight:700; font-size:14px; padding:8px 14px; border-radius:8px; text-decoration:none; }
+  .note { font-size: 12.5px; color: #8a7358; line-height: 1.5; }
+  .leaflet-popup-content { font-size: 14px; line-height: 1.5; }
+  .leaflet-popup-content b { font-size: 15px; }
+  .pin-wrap { display:flex; align-items:center; gap:5px; width:max-content; }
+  .pin-dot { background:#fff; border:2.5px solid #f36c14; border-radius:50%; width:36px; height:36px; line-height:32px; text-align:center; font-size:19px; box-shadow:0 2px 7px rgba(0,0,0,.5); flex:0 0 auto; }
+  .pin-label { background:rgba(255,255,255,.96); border:1.5px solid #f36c14; color:#7a2e00; font-weight:800; font-size:12.5px; padding:3px 8px; border-radius:999px; box-shadow:0 1px 5px rgba(0,0,0,.35); white-space:nowrap; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🗺️ BẢN ĐỒ ẨM THỰC CƯMGAR</h1>
+  <p>Chợ online CưMgar — bấm vào mục bên dưới, bản đồ chỉ hiện đúng mục đó</p>
+</header>
+
+<div class="filters" id="filters">
+  <p class="hint">👇 Chọn 1 loại, hoặc gõ vào ô tìm: tên quán / món / địa chỉ — bản đồ sẽ bay tới đúng vị trí</p>
+  <div class="filter-row" id="filterRow"></div>
+  <div class="searchrow"><input id="searchBox" type="search" placeholder="🔍 Tìm quán hoặc gõ địa chỉ để xem vị trí… (không dấu cũng được)"><div id="geoResults" class="geo-results hidden"></div></div>
+  <p class="filter-status" id="filterStatus">⏳ Đang tải danh sách quán…</p>
+</div>
+
+<div id="map"></div>
+
+<div class="wrap">
+  <div id="shopList"></div>
+
+  <h2>Đăng ký lên bản đồ</h2>
+  <div class="shop" style="border-left-color:#c8280a">
+    <b>Muốn lên bản đồ? Điền Form đăng ký — nhanh, không lo trôi tin</b>
+    <div class="meta">Bấm nút bên dưới và điền form: <b>Tên quán / tin + Mục + Địa chỉ + SĐT + Giờ mở cửa (nếu có)</b>. Trong form có ô <b>“Link vị trí Google Maps”</b> — dán link vị trí quán vào đó thì admin ghim <b>đúng 100%</b>, không có thì chỉ ghim tương đối theo địa chỉ. Quán có fanpage/Facebook thì điền thêm ô <b>“Link Facebook / trang giới thiệu”</b> — bản đồ sẽ hiện nút bấm sang trang của quán. Câu trả lời tự chạy về bảng quản lý của admin, admin duyệt và ghim lên bản đồ theo đợt cập nhật nhé ạ.</div>
+    <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap">
+      <a href="https://forms.gle/gM7Lhg3j9oAELodS9" target="_blank" rel="noopener" style="background:#f36c14;color:#fff;padding:11px 16px;border-radius:8px;font-weight:700;font-size:15px;text-decoration:none">📝 Điền Form đăng ký lên bản đồ</a>
+      <a href="https://www.facebook.com/profile.php?id=61596646239839" target="_blank" rel="noopener" style="background:#fff;color:#c14e00;border:1.5px solid #f36c14;padding:11px 16px;border-radius:8px;font-weight:700;font-size:15px;text-decoration:none">Mở Page “Chợ online CưMgar”</a>
+    </div>
+  </div>
+
+  <p class="note">Vị trí ghim mang tính tương đối theo địa chỉ shop cung cấp — bà con gọi điện cho quán để hỏi đường chính xác nhé ạ.<br>
+  Bản đồ nền: ảnh vệ tinh © Esri, Maxar, Earthstar Geographics.</p>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+  // ====== NGUỒN DỮ LIỆU: tab "BanDo" trong Google Sheet quản lý (đã publish CSV) ======
+  // Admin sửa trong trang quản lý / Sheet -> Google tự publish lại -> trang này tự đọc bản mới.
+  var CSV_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vTV8KrUEZbHMhyVxms6F-CyxAXrY1HB-2uKk5-RAtu_NS_CkbcERRj17-TgEZ_Jspa7xGSJmW05e__-/pub?gid=306373969&single=true&output=csv';
+
+  // Dữ liệu dự phòng (đúng dữ liệu ngày 30/11/2026) — chỉ dùng khi không tải được Sheet
+  var FALLBACK = [
+    { name:'Ủn Foody', tags:'Quán ăn, Đồ uống, Ăn Vặt', desc:'Trà sữa, mì trộn, chân gà sốt Thái, tré trộn — Combo chân gà sốt Thái + tré trộn 90K', addr:'138 Tỉnh Lộ 8, Quảng Phú (vị trí tương đối)', phone:'0345487456 / 0935742266', hours:'', link:'', lat:'12.83833', lon:'108.09134', show:'Có' },
+    { name:'Thu Trang Vũ', tags:'Đồ uống', desc:'Yến tươi chưng 40K/hũ, mua 10 tặng 1', addr:'76 CưHlam, Quảng Phú (chưa ghim — chờ shop gửi vị trí đúng)', phone:'0944555544', hours:'', link:'', lat:'', lon:'', show:'Có' },
+    { name:'Bánh Xèo Cô Lệ', tags:'Quán ăn', desc:'Bánh xèo 45K, bánh khọt 20K — ship quanh huyện Cư M\'gar', addr:'', phone:'0946075374', hours:'', link:'', lat:'', lon:'', show:'Có' },
+    { name:'BEO ăn vặt', tags:'Ăn Vặt, Đồ uống', desc:'Bánh tráng, ăn vặt, trà sữa — ship Quảng Phú, Eapok, Cư Suê, Quảng Tiến, KCN Tân An', addr:'', phone:'', hours:'', link:'', lat:'', lon:'', show:'Có' },
+    { name:'Na An', tags:'Ăn Vặt', desc:'Bánh sinh nhật — miễn phí ship', addr:'', phone:'', hours:'', link:'', lat:'', lon:'', show:'Có' },
+    { name:'Nguyễn Hân', tags:'Ăn Vặt', desc:'Bánh tráng 25K', addr:'', phone:'', hours:'', link:'', lat:'', lon:'', show:'Có' }
+  ];
+
+  var map = L.map('map', { maxZoom: 18, minZoom: 11, zoomDelta: 0.5, zoomSnap: 0.5 });
+  var veTinhAnh = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: '© Esri, Maxar, Earthstar Geographics',
+    maxNativeZoom: 18,
+    maxZoom: 18
+  });
+  var veTinhNhan = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', {
+    maxNativeZoom: 17,
+    maxZoom: 18
+  });
+  var veTinhDuong = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', {
+    maxNativeZoom: 17,
+    maxZoom: 18
+  });
+  var nenVeTinh = L.layerGroup([veTinhAnh, veTinhNhan, veTinhDuong]);
+  nenVeTinh.addTo(map);
+  map.setView([12.82950, 108.08300], 14);
+  map.setMaxBounds([[12.55, 107.80], [13.10, 108.35]]);
+
+  var ICONS = { 'Quán ăn':'🍽️', 'Đồ uống':'🥤', 'Ăn Vặt':'🌭', 'Bất động sản':'🏠', 'Khác':'📦', 'Cà phê':'☕', 'Trà sữa':'🧋', 'Bánh ngọt':'🎂' };
+  var DEFAULT_TAGS = ['Quán ăn', 'Đồ uống', 'Ăn Vặt', 'Bất động sản', 'Khác'];
+  var shops = [];
+  var currentFilter = 'all';
+
+  function esc(t){ return ('' + (t || '')).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+  function num(v){ if (v === null || v === undefined || ('' + v).trim() === '') return null; var n = parseFloat(('' + v).replace(',', '.')); return isNaN(n) ? null : n; }
+  function slug(t){
+    return t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+  }
+  function tagIcon(t){ return ICONS[t] || '🏷️'; }
+
+  function parseCSV(text){
+    var rows = [], row = [], field = '', inQ = false, i, c;
+    for (i = 0; i < text.length; i++){
+      c = text[i];
+      if (inQ){
+        if (c === '"'){ if (text[i + 1] === '"'){ field += '"'; i++; } else inQ = false; }
+        else field += c;
+      } else if (c === '"'){ inQ = true; }
+      else if (c === ','){ row.push(field); field = ''; }
+      else if (c === '\n'){ row.push(field); rows.push(row); row = []; field = ''; }
+      else if (c !== '\r'){ field += c; }
+    }
+    if (field !== '' || row.length){ row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  // Cấu trúc tab BanDo (12 cột): Tên | Tag 1 | Tag 2 | Tag 3 | Món / nội dung | Địa chỉ | SĐT | Giờ mở cửa | Link liên kết | Vĩ độ | Kinh độ | Hiện
+  function rowsToShops(rows){
+    var out = [];
+    rows.forEach(function(r, idx){
+      if (idx === 0) return; // hàng tiêu đề
+      var name = (r[0] || '').trim();
+      if (!name) return;
+      if (((r[11] || 'Có') + '').trim() === 'Không') return; // admin đang ẩn
+      var tags = [r[1], r[2], r[3]].map(function(x){ return (x || '').trim(); }).filter(Boolean);
+      // Phòng hờ dữ liệu cũ gõ tay có dấu phẩy trong 1 ô tag
+      var flat = [];
+      tags.forEach(function(t){ t.split(',').forEach(function(x){ x = x.trim(); if (x) flat.push(x); }); });
+      out.push({
+        name: name,
+        tags: flat,
+        desc: (r[4] || '').trim(), addr: (r[5] || '').trim(), phone: (r[6] || '').trim(),
+        hours: (r[7] || '').trim(), link: (r[8] || '').trim(),
+        lat: num(r[9]), lon: num(r[10])
+      });
+    });
+    return out;
+  }
+
+  function phoneHtml(phone){
+    if (!phone) return '';
+    return phone.split('/').map(function(p){
+      p = p.trim(); if (!p) return '';
+      var digits = p.replace(/[^0-9]/g, '');
+      var pretty = digits.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3');
+      return '<a class="tel" href="tel:' + digits + '">' + esc(pretty || p) + '</a>';
+    }).filter(Boolean).join(' / ');
+  }
+
+  function linkLabel(link){
+    if (/facebook\.com|fb\.com|fb\.watch/i.test(link)) return '📘 Trang Facebook của quán';
+    return '🔗 Trang giới thiệu quán';
+  }
+
+  function popupHtml(s){
+    var h = '<b>' + esc(s.name) + '</b><br>' + esc(s.desc);
+    if (s.addr) h += '<br>📍 ' + esc(s.addr);
+    if (s.phone) h += '<br>📞 ' + phoneHtml(s.phone);
+    if (s.hours) h += '<br>🕐 ' + esc(s.hours);
+    if (s.link) h += '<br><a href="' + esc(s.link) + '" target="_blank" rel="noopener">' + linkLabel(s.link) + '</a>';
+    return h;
+  }
+
+  function buildFilters(){
+    var seen = {}, order = [];
+    DEFAULT_TAGS.forEach(function(t){ if (!seen[t]){ seen[t] = 1; order.push(t); } });
+    shops.forEach(function(s){ s.tags.forEach(function(t){ if (!seen[t]){ seen[t] = 1; order.push(t); } }); });
+    var row = document.getElementById('filterRow');
+    row.innerHTML = '';
+    var all = document.createElement('button');
+    all.className = 'filter-btn' + (currentFilter === 'all' ? ' active' : '');
+    all.textContent = '✨ Tất cả'; all.setAttribute('data-filter', 'all');
+    all.onclick = function(){ applyFilter('all'); };
+    row.appendChild(all);
+    order.forEach(function(t){
+      var b = document.createElement('button');
+      var key = 'tag:' + slug(t);
+      b.className = 'filter-btn' + (currentFilter === key ? ' active' : '');
+      b.textContent = tagIcon(t) + ' ' + t; b.setAttribute('data-filter', key);
+      b.onclick = function(){ applyFilter(key); };
+      row.appendChild(b);
+    });
+  }
+
+  function renderList(){
+    var list = document.getElementById('shopList');
+    list.innerHTML = '';
+    shops.forEach(function(s){
+      var div = document.createElement('div');
+      div.className = 'shop';
+      div.setAttribute('data-tags', s.tags.map(slug).join(' '));
+      var chips = s.tags.map(function(t){
+        return '<span class="tagchip" data-filter="tag:' + slug(t) + '">' + tagIcon(t) + ' ' + esc(t) + '</span>';
+      }).join('');
+      div.innerHTML =
+        '<span class="badge">' + (ICONS[s.tags[0]] || '📍') + '</span><b>' + esc(s.name) + '</b>' +
+        (s.lat ? '' : '<span class="approx">chưa ghim lên bản đồ</span>') +
+        '<div class="meta">' + esc(s.desc) +
+        (s.addr ? '<br>📍 ' + esc(s.addr) : '') +
+        (s.phone ? '<br>📞 ' + phoneHtml(s.phone) : '') +
+        (s.hours ? '<br>🕐 ' + esc(s.hours) : '') + '</div>' +
+        (chips ? '<div class="tags">' + chips + '</div>' : '') +
+        (s.link ? '<a class="linkbtn" href="' + esc(s.link) + '" target="_blank" rel="noopener">' + linkLabel(s.link) + '</a>' : '');
+      list.appendChild(div);
+    });
+    document.querySelectorAll('.tagchip').forEach(function(c){
+      c.addEventListener('click', function(){
+        applyFilter(c.getAttribute('data-filter'));
+        document.getElementById('filters').scrollIntoView({ behavior:'smooth' });
+      });
+    });
+  }
+
+  function renderPins(){
+    shops.forEach(function(s){
+      if (s.marker){ map.removeLayer(s.marker); s.marker = null; }
+      if (s.lat && s.lon){
+        var icon = L.divIcon({
+          className: '',
+          html: '<div class="pin-wrap"><div class="pin-dot">' + (ICONS[s.tags[0]] || '📍') + '</div><div class="pin-label">' + esc(s.name) + '</div></div>',
+          iconSize: null, iconAnchor: [18, 18]
+        });
+        s.marker = L.marker([s.lat, s.lon], { icon: icon }).bindPopup(popupHtml(s));
+      }
+    });
+  }
+
+  function tagNameOf(key){
+    var sl = key.replace('tag:', '');
+    var found = null;
+    shops.forEach(function(s){ s.tags.forEach(function(t){ if (slug(t) === sl) found = t; }); });
+    if (!found) DEFAULT_TAGS.forEach(function(t){ if (slug(t) === sl) found = t; });
+    return found || sl;
+  }
+
+  var currentSearch = '';
+  function khongDau(t){
+    return ('' + (t || '')).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd');
+  }
+  function shopShow(s, key){
+    var tagOk = (key === 'all' || s.tags.map(slug).indexOf(key.replace('tag:', '')) !== -1);
+    if (!tagOk) return false;
+    if (!currentSearch) return true;
+    return khongDau(s.name + ' ' + s.addr + ' ' + s.desc + ' ' + s.tags.join(' ')).indexOf(currentSearch) !== -1;
+  }
+
+  function applyFilter(key){
+    currentFilter = key;
+    document.querySelectorAll('.filter-btn').forEach(function(b){
+      b.classList.toggle('active', b.getAttribute('data-filter') === key);
+    });
+    var pinCount = 0, listCount = 0;
+    shops.forEach(function(s){
+      var show = shopShow(s, key);
+      if (s.marker){
+        if (show){ if (!map.hasLayer(s.marker)) s.marker.addTo(map); pinCount++; }
+        else if (map.hasLayer(s.marker)) map.removeLayer(s.marker);
+      }
+    });
+    document.querySelectorAll('#shopList .shop').forEach(function(el, i){
+      var s = shops[i]; if (!s) return;
+      var show = shopShow(s, key);
+      el.classList.toggle('hidden', !show);
+      if (show) listCount++;
+    });
+    var visible = shops.filter(function(s){ return s.lat && shopShow(s, key); });
+    if (visible.length === 1) map.setView([visible[0].lat, visible[0].lon], 15);
+    else if (visible.length > 1) map.fitBounds(visible.map(function(s){ return [s.lat, s.lon]; }), { padding: [45, 45], maxZoom: 15 });
+    var statusEl = document.getElementById('filterStatus');
+    if (currentSearch){
+      statusEl.textContent = listCount === 0
+        ? 'Không tìm thấy quán nào khớp — thử gõ ngắn hơn hoặc bỏ bớt chữ nhé ạ'
+        : 'Tìm thấy ' + listCount + ' quán • ' + pinCount + ' ghim trên bản đồ';
+    } else if (key === 'all'){
+      statusEl.textContent = 'Đang hiện tất cả: ' + pinCount + ' ghim trên bản đồ • ' + listCount + ' quán trong danh sách';
+    } else if (listCount === 0){
+      statusEl.textContent = tagNameOf(key) + ': chưa có quán nào — anh chị muốn đăng ký thì điền Form bên dưới nhé ạ';
+    } else if (pinCount === 0){
+      statusEl.textContent = tagNameOf(key) + ': có ' + listCount + ' quán trong danh sách bên dưới — chưa có quán nào có ghim (chưa rõ địa chỉ)';
+    } else {
+      statusEl.textContent = tagNameOf(key) + ': đang hiện ' + pinCount + ' ghim • ' + listCount + ' quán trong danh sách';
+    }
+  }
+
+  function init(data){
+    shops = data;
+    buildFilters();
+    renderList();
+    renderPins();
+    applyFilter('all');
+    var sb = document.getElementById('searchBox');
+    if (sb && !sb._bound){
+      sb._bound = true;
+      sb.addEventListener('input', function(){
+        currentSearch = khongDau(sb.value.trim());
+        applyFilter(currentFilter);
+        clearTimeout(geoTimer);
+        geoTimer = setTimeout(function(){ timDiaChi(sb.value.trim()); }, 600);
+      });
+      sb.addEventListener('keydown', function(e){
+        if (e.key === 'Enter'){
+          if (geoResults.length){ chonDiaChi(geoResults[0]); return; }
+          var first = shops.filter(function(s){ return s.lat && shopShow(s, currentFilter); })[0];
+          if (first && first.marker){
+            map.flyTo([first.lat, first.lon], 16);
+            setTimeout(function(){ first.marker.openPopup(); }, 500);
+            document.getElementById('map').scrollIntoView({ behavior: 'smooth' });
+          }
+        }
+      });
+      sb.addEventListener('blur', function(){
+        setTimeout(function(){ document.getElementById('geoResults').classList.add('hidden'); }, 250);
+      });
+    }
+  }
+
+  // ====== TÌM ĐỊA CHỈ THẬT TRÊN BẢN ĐỒ (dịch vụ định vị Esri — cùng hãng với nền vệ tinh) ======
+  var geoTimer = null, geoResults = [], geoMarker = null;
+  function timDiaChi(q){
+    var box = document.getElementById('geoResults');
+    if (!q || q.length < 3){ geoResults = []; box.classList.add('hidden'); box.innerHTML = ''; return; }
+    var url = 'https://geocode.arcgis.com/arcgis/rest/services/World/GeocodeServer/findAddressCandidates?f=json&maxLocations=5&outFields=Match_addr,Addr_type&location=108.083,12.8295&distance=30000&singleLine=' + encodeURIComponent(q);
+    fetch(url)
+      .then(function(r){ return r.json(); })
+      .then(function(j){
+        geoResults = (j.candidates || []).filter(function(c){
+          return c.location && c.location.y >= 12.45 && c.location.y <= 13.20 && c.location.x >= 107.70 && c.location.x <= 108.45;
+        });
+        if (!geoResults.length){ box.classList.add('hidden'); box.innerHTML = ''; return; }
+        box.innerHTML = '<div class="geo-head">📍 Địa điểm trên bản đồ — bấm để bay tới:</div>' + geoResults.map(function(c, i){
+          return '<div class="geo-item" data-i="' + i + '">📍 ' + esc(c.address) + '</div>';
+        }).join('');
+        box.classList.remove('hidden');
+        box.querySelectorAll('.geo-item').forEach(function(el){
+          el.addEventListener('click', function(){ chonDiaChi(geoResults[+el.getAttribute('data-i')]); });
+        });
+      })
+      .catch(function(){ box.classList.add('hidden'); });
+  }
+  function chonDiaChi(c){
+    document.getElementById('geoResults').classList.add('hidden');
+    var sb = document.getElementById('searchBox');
+    sb.value = ''; currentSearch = ''; geoResults = [];
+    applyFilter(currentFilter);
+    if (geoMarker) map.removeLayer(geoMarker);
+    geoMarker = L.marker([c.location.y, c.location.x]).addTo(map).bindPopup('📍 ' + esc(c.address));
+    map.flyTo([c.location.y, c.location.x], 16);
+    setTimeout(function(){ geoMarker.openPopup(); }, 500);
+    document.getElementById('map').scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('filterStatus').textContent = '📍 Đang xem vị trí: ' + c.address;
+  }
+
+  fetch(CSV_URL, { cache: 'no-store' })
+    .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+    .then(function(text){
+      var data = rowsToShops(parseCSV(text));
+      if (!data.length) throw new Error('empty');
+      init(data);
+    })
+    .catch(function(){
+      init(FALLBACK.map(function(r){
+        return { name: r.name, tags: r.tags.split(',').map(function(x){ return x.trim(); }).filter(Boolean),
+          desc: r.desc, addr: r.addr, phone: r.phone, hours: r.hours, link: r.link, lat: num(r.lat), lon: num(r.lon) };
+      }));
+    });
+</script>
+</body>
+</html>
